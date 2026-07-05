@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بلياردو المحترفين - فريقان</title>
+  <style>
+    :root {
+      --panel: rgba(10, 20, 24, 0.86);
+      --panel-strong: rgba(8, 16, 20, 0.95);
+      --border: rgba(255,255,255,.13);
+      --text: #f7fbff;
+      --muted: #a9bac5;
+      --gold: #ffd166;
+      --blue: #63b3ff;
+      --green: #4de2a1;
+      --danger: #ff6b6b;
+      --purple: #b896ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body, #app {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #07100f;
+      color: var(--text);
+      font-family: Tahoma, Arial, sans-serif;
+      user-select: none;
+    }
+
+    canvas { display: block; }
+
+    .glass {
+      background: linear-gradient(145deg, rgba(14, 28, 32, .92), rgba(6, 14, 17, .82));
+      border: 1px solid var(--border);
+      box-shadow: 0 16px 40px rgba(0,0,0,.35), inset 0 1px rgba(255,255,255,.04);
+      backdrop-filter: blur(14px);
+    }
+
+    #scoreboard {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(860px, calc(100vw - 28px));
+      border-radius: 20px;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 1fr 180px 1fr;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .team-card {
+      position: relative;
+      min-height: 94px;
+      border-radius: 15px;
+      padding: 12px 14px;
+      background: rgba(255,255,255,.055);
+      border: 1px solid transparent;
+      transition: .2s ease;
+    }
+
+    .team-card.active {
+      border-color: rgba(255,209,102,.8);
+      box-shadow: 0 0 0 2px rgba(255,209,102,.12), 0 10px 24px rgba(0,0,0,.18);
+    }
+
+    .team-card.active::after {
+      content: "الدور الحالي";
+      position: absolute;
+      top: -9px;
+      left: 14px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10px;
+      color: #241700;
+      background: var(--gold);
+      font-weight: 800;
+    }
+
+    .team-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .team-name {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: .2px;
+    }
+
+    .team-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      box-shadow: inset 0 0 0 3px rgba(255,255,255,.16);
+    }
+
+    .team-a .team-badge { background: linear-gradient(145deg, #ffcf5a, #d89200); color: #231700; }
+    .team-b .team-badge { background: linear-gradient(145deg, #68c2ff, #2167dc); }
+
+    .score-row {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric {
+      background: rgba(0,0,0,.18);
+      border-radius: 10px;
+      padding: 7px;
+      text-align: center;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 18px;
+      line-height: 1.05;
+    }
+
+    .metric span {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .turn-center {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      border-radius: 15px;
+      background: rgba(0,0,0,.21);
+      padding: 8px;
+    }
+
+    .turn-center .label { color: var(--muted); font-size: 11px; }
+    .turn-center .turn-number { font-size: 30px; line-height: 1; font-weight: 900; color: var(--gold); }
+    .turn-center .mode-line { margin-top: 6px; font-size: 10px; color: #d7e8ef; }
+
+    #settings {
+      position: fixed;
+      right: 16px;
+      top: 132px;
+      z-index: 30;
+      width: 300px;
+      border-radius: 18px;
+      padding: 14px;
+    }
+
+    .settings-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .settings-title small { color: var(--muted); font-weight: 400; }
+
+    .setting-block {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,.045);
+    }
+
+    .setting-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .setting-label small { color: var(--muted); }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(0,0,0,.25);
+    }
+
+    .segmented button {
+      border: 0;
+      border-radius: 9px;
+      padding: 9px 7px;
+      cursor: pointer;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      transition: .18s ease;
+    }
+
+    .segmented button.active {
+      color: #092018;
+      background: linear-gradient(135deg, #72f0bc, #34c98e);
+      box-shadow: 0 6px 16px rgba(52,201,142,.25);
+    }
+
+
+
+    .range-row {
+      display: grid;
+      grid-template-columns: 1fr 48px;
+      gap: 10px;
+      align-items: center;
+      margin-top: 9px;
+    }
+
+    .range-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+
+    .range-row input:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+
+    .angle-value {
+      text-align: center;
+      border-radius: 9px;
+      padding: 6px 4px;
+      background: rgba(0,0,0,.24);
+      color: var(--gold);
+      font-weight: 900;
+      font-size: 12px;
+    }
+
+    .jump-note {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.45;
+    }
+
+
+    .sound-button {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 11px;
+      padding: 10px;
+      cursor: pointer;
+      color: #d9e6e2;
+      background: rgba(0,0,0,.24);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      transition: .18s ease;
+    }
+
+    .sound-button.active {
+      color: #092018;
+      background: linear-gradient(135deg, #72f0bc, #34c98e);
+      box-shadow: 0 6px 16px rgba(52,201,142,.20);
+    }
+
+    .settings-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .action-btn {
+      border: 0;
+      border-radius: 11px;
+      padding: 10px;
+      cursor: pointer;
+      color: #fff;
+      font-family: inherit;
+      font-weight: 800;
+      background: rgba(255,255,255,.09);
+      border: 1px solid rgba(255,255,255,.1);
+    }
+
+    .action-btn.primary { background: linear-gradient(135deg, #4d9fff, #2868da); }
+    .action-btn.danger { background: linear-gradient(135deg, #ff7c7c, #d94b4b); }
+
+    #message {
+      position: fixed;
+      left: 50%;
+      bottom: 66px;
+      transform: translateX(-50%);
+      z-index: 25;
+      min-width: min(620px, calc(100vw - 32px));
+      max-width: 760px;
+      border-radius: 14px;
+      padding: 10px 16px;
+      text-align: center;
+      font-size: 13px;
+      color: #eaf8ff;
+      pointer-events: none;
+    }
+
+    #power-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      z-index: 25;
+      width: min(520px, calc(100vw - 40px));
+      pointer-events: none;
+    }
+
+    .power-meta {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 11px;
+      color: #d7e4eb;
+    }
+
+    .power-track {
+      height: 18px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(0,0,0,.48);
+      border: 1px solid rgba(255,255,255,.18);
+      overflow: hidden;
+    }
+
+    #power-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #3ee594, #ffd166 58%, #ff6969);
+      box-shadow: 0 0 18px rgba(255,209,102,.32);
+      transition: width .05s linear;
+    }
+
+    #instructions {
+      position: fixed;
+      left: 16px;
+      top: 132px;
+      z-index: 20;
+      width: 245px;
+      border-radius: 16px;
+      padding: 13px;
+      font-size: 12px;
+      line-height: 1.8;
+      color: #dcecf2;
+      pointer-events: none;
+    }
+
+    #instructions strong { color: var(--gold); }
+
+    #game-over {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 30% 20%, rgba(91, 176, 255, .18), transparent 32%),
+        radial-gradient(circle at 70% 80%, rgba(255, 209, 102, .18), transparent 30%),
+        rgba(2, 8, 10, .86);
+      backdrop-filter: blur(12px);
+    }
+
+    #game-over.show { display: flex; }
+
+    .result-card {
+      position: relative;
+      width: min(650px, 100%);
+      border-radius: 28px;
+      padding: 28px;
+      overflow: hidden;
+      text-align: center;
+    }
+
+    .result-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,209,102,.11), transparent 35%, rgba(99,179,255,.11));
+      pointer-events: none;
+    }
+
+    .trophy {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 12px;
+      border-radius: 24px;
+      display: grid;
+      place-items: center;
+      font-size: 42px;
+      background: linear-gradient(145deg, #ffe59b, #d99a12);
+      box-shadow: 0 18px 40px rgba(217,154,18,.3);
+      transform: rotate(-3deg);
+    }
+
+    .result-kicker { color: var(--gold); font-size: 12px; font-weight: 800; letter-spacing: 1.4px; }
+    .result-title { margin: 7px 0 4px; font-size: clamp(28px, 5vw, 46px); }
+    .result-subtitle { margin: 0; color: var(--muted); font-size: 14px; }
+
+    .result-grid {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .result-stat {
+      border-radius: 13px;
+      padding: 12px 8px;
+      background: rgba(255,255,255,.055);
+      border: 1px solid rgba(255,255,255,.07);
+    }
+
+    .result-stat strong { display: block; font-size: 20px; }
+    .result-stat span { color: var(--muted); font-size: 10px; }
+
+    .result-scores {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .final-team {
+      border-radius: 14px;
+      padding: 13px;
+      background: rgba(0,0,0,.2);
+    }
+
+    .final-team.winner { outline: 2px solid rgba(255,209,102,.55); }
+    .final-team .name { font-weight: 800; }
+    .final-team .points { margin-top: 4px; font-size: 24px; color: var(--gold); font-weight: 900; }
+
+    .result-actions {
+      position: relative;
+      z-index: 2;
+      margin-top: 20px;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .result-actions button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 18px;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 900;
+      min-width: 150px;
+    }
+
+    #play-again { background: linear-gradient(135deg, #ffd166, #e8a915); color: #281a00; }
+    #close-result { background: rgba(255,255,255,.09); color: #fff; border: 1px solid rgba(255,255,255,.12); }
+
+    .confetti {
+      position: absolute;
+      width: 8px;
+      height: 16px;
+      border-radius: 3px;
+      opacity: .75;
+      animation: fall 3.5s linear infinite;
+    }
+
+    @keyframes fall {
+      from { transform: translateY(-15vh) rotate(0deg); }
+      to { transform: translateY(115vh) rotate(540deg); }
+    }
+
+    @media (max-width: 950px) {
+      #settings { top: auto; bottom: 110px; right: 10px; width: 260px; }
+      #instructions { display: none; }
+      #scoreboard { grid-template-columns: 1fr 128px 1fr; }
+    }
+
+    @media (max-width: 700px) {
+      #scoreboard { top: 8px; grid-template-columns: 1fr 92px 1fr; gap: 6px; padding: 6px; }
+      .team-card { padding: 9px; min-height: 84px; }
+      .team-name { font-size: 12px; }
+      .score-row { gap: 4px; }
+      .metric { padding: 5px 3px; }
+      .metric strong { font-size: 15px; }
+      .turn-center .turn-number { font-size: 24px; }
+      #settings { width: calc(100vw - 20px); right: 10px; bottom: 108px; }
+      .result-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+  <script type="module" crossorigin src="/assets/index-gZY0RGNW.js"></script>
+</head>
+<body>
+  <div id="app"></div>
+
+  <section id="scoreboard" class="glass">
+    <article id="team-a-card" class="team-card team-a active">
+      <div class="team-head">
+        <div>
+          <div class="team-name">الفريق الذهبي</div>
+          <div style="font-size:10px;color:var(--muted)">كرات كاملة 1–7</div>
+        </div>
+        <div class="team-badge">●</div>
+      </div>
+      <div class="score-row">
+        <div class="metric"><strong id="team-a-points">0</strong><span>نقطة</span></div>
+        <div class="metric"><strong id="team-a-pocketed">0</strong><span>مُدخلة</span></div>
+        <div class="metric"><strong id="team-a-shots">0</strong><span>ضربة</span></div>
+      </div>
+    </article>
+
+    <div class="turn-center">
+      <div class="label">رقم الدور</div>
+      <div id="turn-number" class="turn-number">1</div>
+      <div id="current-team" style="font-size:11px;font-weight:800;margin-top:5px">الفريق الذهبي</div>
+      <div id="mode-summary" class="mode-line">كرات متساوية الحجم</div>
+    </div>
+
+    <article id="team-b-card" class="team-card team-b">
+      <div class="team-head">
+        <div>
+          <div class="team-name">الفريق الأزرق</div>
+          <div style="font-size:10px;color:var(--muted)">كرات مخططة 9–15</div>
+        </div>
+        <div class="team-badge">◐</div>
+      </div>
+      <div class="score-row">
+        <div class="metric"><strong id="team-b-points">0</strong><span>نقطة</span></div>
+        <div class="metric"><strong id="team-b-pocketed">0</strong><span>مُدخلة</span></div>
+        <div class="metric"><strong id="team-b-shots">0</strong><span>ضربة</span></div>
+      </div>
+    </article>
+  </section>
+
+  <aside id="settings" class="glass">
+    <div class="settings-title">
+      <span>إعدادات اللعب</span>
+      <small>القفز يتطبق مباشرة</small>
+    </div>
+
+    <div class="setting-block">
+      <div class="setting-label">
+        <span>نوع الضربة</span>
+        <small id="shot-help">ضربة أرضية عادية</small>
+      </div>
+      <div class="segmented" id="shot-control">
+        <button data-value="normal" class="active">عادية</button>
+        <button data-value="jump">قفز</button>
+      </div>
+      <div class="range-row">
+        <input id="elevation-control" type="range" min="8" max="35" step="1" value="18" disabled>
+        <span id="elevation-value" class="angle-value">18°</span>
+      </div>
+      <div class="jump-note">ارفع الزاوية وزِد القوة لتقفز الكرة البيضاء فوق الكرات.</div>
+    </div>
+
+    <div class="setting-block">
+      <div class="setting-label">
+        <span>أحجام الكرات</span>
+        <small id="size-help">كل الكرات بنفس القياس</small>
+      </div>
+      <div class="segmented" id="size-control">
+        <button data-value="equal" class="active">متساوية</button>
+        <button data-value="varied">مختلفة</button>
+      </div>
+    </div>
+
+
+    <div class="setting-block">
+      <div class="setting-label">
+        <span>أصوات اللعبة</span>
+        <small>ضربة، تصادم، حواف وجيوب</small>
+      </div>
+      <button id="sound-toggle" class="sound-button active">🔊 الصوت شغّال</button>
+    </div>
+
+    <div class="settings-actions">
+      <button id="apply-settings" class="action-btn primary">تطبيق الحجم وإعادة</button>
+      <button id="reset-game" class="action-btn danger">إعادة الجولة</button>
+    </div>
+  </aside>
+
+  <aside id="instructions" class="glass">
+    <strong>طريقة اللعب</strong><br>
+    حرّك الماوس لتحديد الاتجاه.<br>
+    اضغط مطولاً لزيادة القوة.<br>
+    اترك الزر لتنفيذ الضربة.<br>
+    للقفز: اختر «قفز» واضبط زاوية العصا.<br>
+    زر الماوس الأيمن لتدوير الكاميرا.<br>
+    الأصوات تعمل بعد أول ضغطة داخل اللعبة.
+  </aside>
+
+  <div id="message" class="glass">ابدأ المباراة بضربة الفريق الذهبي.</div>
+
+  <div id="power-wrap">
+    <div class="power-meta"><span>قوة الضربة</span><span id="power-value">0%</span></div>
+    <div class="power-track"><div id="power-bar"></div></div>
+  </div>
+
+  <div id="game-over">
+    <div class="result-card glass">
+      <div class="trophy">🏆</div>
+      <div class="result-kicker">نتيجة المباراة</div>
+      <h1 id="result-title" class="result-title">الفريق الذهبي فاز!</h1>
+      <p id="result-subtitle" class="result-subtitle">أداء ممتاز وحسم قانوني للكرة السوداء.</p>
+
+      <div class="result-grid">
+        <div class="result-stat"><strong id="result-turns">0</strong><span>إجمالي الأدوار</span></div>
+        <div class="result-stat"><strong id="result-pocketed">0</strong><span>كرات مُدخلة</span></div>
+        <div class="result-stat"><strong id="result-fouls">0</strong><span>أخطاء</span></div>
+        <div class="result-stat"><strong id="result-duration">00:00</strong><span>مدة المباراة</span></div>
+      </div>
+
+      <div class="result-scores">
+        <div id="result-team-a" class="final-team">
+          <div class="name">الفريق الذهبي</div>
+          <div id="result-team-a-points" class="points">0</div>
+          <div style="font-size:10px;color:var(--muted)">نقطة</div>
+        </div>
+        <div id="result-team-b" class="final-team">
+          <div class="name">الفريق الأزرق</div>
+          <div id="result-team-b-points" class="points">0</div>
+          <div style="font-size:10px;color:var(--muted)">نقطة</div>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button id="play-again">العب من جديد</button>
+        <button id="close-result">عرض الطاولة</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
